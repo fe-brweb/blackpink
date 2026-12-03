@@ -1,7 +1,7 @@
 "use client";
 
 import AlbumCube, { CUBE_TILT, DEPTH_RATIO } from "@/components/AlbumCube";
-import type { Album } from "@/data/albums";
+import { albumBg, type Album } from "@/data/albums";
 import { gsap } from "@/lib/utils/gsap";
 import { useGSAP } from "@gsap/react";
 import { useRef } from "react";
@@ -126,7 +126,7 @@ function AlbumFlight({
       .to(
         overlayRef.current,
         {
-          backgroundColor: "rgba(0,0,0,1)",
+          backgroundColor: albumBg(album, 1),
           duration: 1.8,
           ease: "power1.inOut",
         },
@@ -176,7 +176,7 @@ function AlbumFlight({
       .to(
         overlayRef.current,
         {
-          backgroundColor: "rgba(0,0,0,0)",
+          backgroundColor: albumBg(album, 0),
           duration: duration * 0.9,
           ease: "power2.inOut",
         },
@@ -203,8 +203,8 @@ function AlbumFlight({
       ref={overlayRef}
       className="fixed inset-0 z-[200]"
       style={{
-        // close는 첫 프레임부터 검은 화면이어야 상세 페이지에서 끊김 없이 이어진다
-        backgroundColor: mode === "close" ? "rgba(0,0,0,1)" : "rgba(0,0,0,0)",
+        // close는 첫 프레임부터 상세 페이지 배경색이어야 상세 페이지에서 끊김 없이 이어진다
+        backgroundColor: albumBg(album, mode === "close" ? 1 : 0),
         perspective: `${PERSPECTIVE}px`,
       }}
       aria-hidden

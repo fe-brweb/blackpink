@@ -7,12 +7,50 @@ import {
   STAGE_DEPTH,
   STAGE_SIZE,
 } from "@/components/AlbumFlight";
-import type { Album } from "@/data/albums";
-import { requestAlbumReturn, wasOpenedFromStack } from "@/lib/albumTransition";
+import PageCurl, { type CurlColors } from "@/components/PageCurl";
+import { albumBg, getAlbum, type Album, type AlbumTheme } from "@/data/albums";
+import {
+  endPageTurn,
+  isPageTurnInto,
+  requestAlbumReturn,
+  startPageTurn,
+  wasOpenedFromStack,
+} from "@/lib/albumTransition";
 import { gsap } from "@/lib/utils/gsap";
 import { useGSAP } from "@gsap/react";
 import { useRouter } from "next/navigation";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
+
+/** 배경 테마별 글자색·선 색과, 페이지 말림에서 보이는 종이 뒷면 색 */
+const THEMES: Record<
+  AlbumTheme,
+  {
+    text: string;
+    muted: string;
+    accent: string;
+    line: string;
+    hover: string;
+    paperBack: CurlColors;
+  }
+> = {
+  dark: {
+    text: "text-white",
+    muted: "text-gray-400",
+    accent: "text-primary",
+    line: "border-white/15",
+    hover: "hover:text-primary",
+    paperBack: { shade: "#050505", light: "#3f3f3f", tip: "#1c1c1c" },
+  },
+  pink: {
+    text: "text-secondary",
+    muted: "text-secondary/60",
+    // 핑크 배경에서도 읽히는 짙은 로즈 (대비 약 5.8:1)
+    accent: "text-[#8a1f3d]",
+    line: "border-secondary/15",
+    hover: "hover:text-white",
+    paperBack: { shade: "#d97f97", light: "#fde3ea", tip: "#f6b6c6" },
+  },
+};
 
 /** 상세 페이지에서 앨범이 최종적으로 머무는 각도 */
 const DETAIL_TILT = { rotationX: -6, rotationY: 14 };
@@ -38,13 +76,50 @@ function AlbumDetail({ album }: { album: Album }) {
   const cubeRef = useRef<HTMLDivElement | null>(null);
   const tiltRef = useRef<HTMLDivElement | null>(null);
 
-  // 첫 프레임 = AlbumFlight의 마지막 프레임 (화면 중앙, 뒷면, 검은 배경)
-  // 거기서 앨범이 앞면으로 돌아오며 제자리로 가고, 정보가 들어온다.
+  const theme = THEMES[album.theme ?? "dark"];
+  const pair = album.pair ? getAlbum(album.pair) : undefined;
+  // 짝 앨범 페이지에서 페이지를 넘겨 들어온 경우 (렌더 중 한 번만 판단)
+  const turnedInRef = useRef(isPageTurnInto(album.slug));
+
+  useEffect(() => {
+    if (pair) router.prefetch(`/albums/${pair.slug}`);
+  }, [pair, router]);
+
   const { contextSafe } = useGSAP(
     () => {
       const cube = cubeRef.current;
       const scene = sceneRef.current;
       if (!cube || !scene) return;
+
+      // 페이지를 넘겨 들어온 경우: 화면은 이미 이 페이지 배경색으로 덮여 있다.
+      // 넘겨진 종이가 펼쳐지듯 왼쪽에서 앨범과 정보가 차례로 자리를 잡는다.
+      if (turnedInRef.current) {
+        gsap.set(contentRef.current, { visibility: "visible" });
+        gsap.set(tiltRef.current, DETAIL_TILT);
+        gsap
+          .timeline({ onComplete: endPageTurn })
+          .from(scene, { opacity: 0, duration: 0.6, ease: "power1.out" })
+          .from(
+            cube,
+            { x: -80, rotationY: -40, duration: 1, ease: "power3.out" },
+            0,
+          )
+          .from(
+            "[data-reveal]",
+            {
+              x: -40,
+              opacity: 0,
+              duration: 0.7,
+              stagger: 0.05,
+              ease: "power3.out",
+            },
+            0.15,
+          );
+        return;
+      }
+
+      // 첫 프레임 = AlbumFlight의 마지막 프레임 (화면 중앙, 뒷면, 배경색)
+      // 거기서 앨범이 앞면으로 돌아오며 제자리로 가고, 정보가 들어온다.
 
       const vp = getViewport();
       const rect = cube.getBoundingClientRect();
@@ -105,6 +180,7 @@ function AlbumDetail({ album }: { album: Album }) {
     leavingRef.current = true;
 
     gsap.killTweensOf([cube, scene, tiltRef.current, "[data-reveal]"]);
+    gsap.to("[data-curl]", { autoAlpha: 0, duration: 0.3 });
 
     // 들어오는 애니메이션 도중에 눌렀다면 회전을 마저 앞면(360°n)까지만 돌린다
     const rotY = Number(gsap.getProperty(cube, "rotationY")) || 0;
@@ -152,10 +228,19 @@ function AlbumDetail({ album }: { album: Album }) {
       );
   });
 
+  // 페이지 말림이 화면을 다 덮으면 짝 앨범으로 교체.
+  // replace: history에는 처음 연 상세 페이지 한 칸만 남겨서 BACK이 메인으로 가게 한다.
+  const turnToPair = () => {
+    if (!pair) return;
+    startPageTurn(pair.slug);
+    router.replace(`/albums/${pair.slug}`);
+  };
+
   return (
     <main
       ref={rootRef}
-      className="relative min-h-lvh overflow-hidden bg-black text-white"
+      className={`relative min-h-lvh overflow-hidden ${theme.text}`}
+      style={{ backgroundColor: albumBg(album) }}
     >
       {/* 하이드레이션 전 레이아웃이 잠깐 보이지 않도록 숨겨두고 GSAP이 연다 */}
       <div ref={contentRef} style={{ visibility: "hidden" }}>
@@ -163,7 +248,7 @@ function AlbumDetail({ album }: { album: Album }) {
           type="button"
           onClick={goBack}
           data-reveal
-          className="hover:text-primary font-oswald fixed top-8 left-8 z-10 text-lg tracking-widest transition-colors"
+          className={`${theme.hover} font-oswald fixed top-8 left-8 z-10 text-lg tracking-widest transition-colors`}
         >
           ← BACK
         </button>
@@ -190,7 +275,7 @@ function AlbumDetail({ album }: { album: Album }) {
           <div>
             <p
               data-reveal
-              className="text-primary font-oswald text-lg tracking-widest uppercase"
+              className={`${theme.accent} font-oswald text-lg tracking-widest uppercase`}
             >
               BLACKPINK · {album.type}
             </p>
@@ -200,18 +285,21 @@ function AlbumDetail({ album }: { album: Album }) {
             >
               {album.title}
             </h1>
-            <p data-reveal className="font-oswald mt-4 text-xl text-gray-400">
+            <p
+              data-reveal
+              className={`font-oswald mt-4 text-xl ${theme.muted}`}
+            >
               {album.releaseDate}
             </p>
 
-            <ol className="mt-12 border-t border-white/15">
+            <ol className={`mt-12 border-t ${theme.line}`}>
               {album.tracks.map((track, i) => (
                 <li
                   key={track}
                   data-reveal
-                  className="flex items-baseline gap-6 border-b border-white/15 py-4 text-lg"
+                  className={`flex items-baseline gap-6 border-b py-4 text-lg ${theme.line}`}
                 >
-                  <span className="text-primary font-oswald tabular-nums">
+                  <span className={`${theme.accent} font-oswald tabular-nums`}>
                     {String(i + 1).padStart(2, "0")}
                   </span>
                   <span>{track}</span>
@@ -221,6 +309,17 @@ function AlbumDetail({ album }: { album: Album }) {
           </div>
         </div>
       </div>
+
+      {pair && (
+        <PageCurl
+          nextBg={albumBg(pair)}
+          colors={theme.paperBack}
+          label={pair.title}
+          ariaLabel={`${pair.title} 페이지로 넘기기`}
+          appearDelay={turnedInRef.current ? 0.6 : 1.8}
+          onTurned={turnToPair}
+        />
+      )}
     </main>
   );
 }

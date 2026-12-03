@@ -1,3 +1,6 @@
+/** 상세 페이지 배경 테마. 기본은 dark */
+export type AlbumTheme = "dark" | "pink";
+
 export type Album = {
   slug: string;
   title: string;
@@ -5,6 +8,9 @@ export type Album = {
   releaseDate: string;
   image: string;
   tracks: string[];
+  theme?: AlbumTheme;
+  /** 짝 앨범 slug. 있으면 상세 페이지 우상단 페이지 말림으로 서로 넘겨 볼 수 있다 */
+  pair?: string;
 };
 
 export const albums: Album[] = [
@@ -41,6 +47,8 @@ export const albums: Album[] = [
   {
     slug: "square-two",
     title: "SQUARE TWO",
+    theme: "dark",
+    pair: "square-one",
     type: "Single Album",
     releaseDate: "2016.11.01",
     image: "blackpink-album-squaretwo_2.jpg",
@@ -53,6 +61,8 @@ export const albums: Album[] = [
   {
     slug: "square-one",
     title: "SQUARE ONE",
+    theme: "pink",
+    pair: "square-two",
     type: "Debut Single Album",
     releaseDate: "2016.08.08",
     image: "blackpink-album-squareone.jpg",
@@ -124,3 +134,14 @@ export const albums: Album[] = [
 ];
 
 export const getAlbum = (slug: string) => albums.find((a) => a.slug === slug);
+
+const THEME_RGB: Record<AlbumTheme, [number, number, number]> = {
+  dark: [0, 0, 0],
+  pink: [247, 167, 187], // --color-primary
+};
+
+/** 앨범 상세 페이지 배경색. alpha로 같은 색의 투명도만 바꿀 수 있다 (색 보간이 탁해지지 않도록) */
+export const albumBg = (album: Album, alpha = 1) => {
+  const [r, g, b] = THEME_RGB[album.theme ?? "dark"];
+  return `rgba(${r},${g},${b},${alpha})`;
+};

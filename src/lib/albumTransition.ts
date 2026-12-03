@@ -57,3 +57,18 @@ export const consumeAlbumReturn = () => {
     return null;
   }
 };
+
+/**
+ * 상세 페이지끼리 페이지 말림으로 넘어갈 때: 도착 페이지는 화면 중앙에서 뒤집히는
+ * 기본 등장 대신 "넘겨진 페이지" 등장을 쓴다.
+ * 개발 모드(StrictMode)에서 effect가 두 번 실행돼도 같은 결과가 나오도록
+ * 읽을 때 지우지 않고, 도착 페이지의 등장 애니메이션이 끝나면 지운다.
+ */
+let pageTurnInto: string | null = null;
+export const startPageTurn = (toSlug: string) => {
+  pageTurnInto = toSlug;
+};
+export const isPageTurnInto = (slug: string) => pageTurnInto === slug;
+export const endPageTurn = () => {
+  pageTurnInto = null;
+};

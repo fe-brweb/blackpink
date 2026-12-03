@@ -149,7 +149,21 @@ function AlbumStack({
   const waitingForRect = flight?.mode === "close" && flight.slotRect === null;
   useEffect(() => {
     if (!waitingForRect || !flight) return;
-    const scrollY = returnScrollRef.current ?? 0;
+    // 상세 페이지에서 짝 앨범으로 넘겨 본 뒤 돌아오면, 처음 열었던 앨범이 아닌
+    // 다른 앨범으로 돌아올 수 있다. 저장된 스크롤 위치에서 그 앨범이 아직 스택에
+    // 등장하지 않았다면, 등장하는 지점까지 스크롤을 더 내린다.
+    const item = itemRefs.current[flight.index];
+    // (타임라인이 연결된 트리거도 있으므로 targets가 있는 트윈만 확인)
+    const entry = ScrollTrigger.getAll().find((st) => {
+      const anim = st.animation as Partial<gsap.core.Tween> | undefined;
+      return (
+        typeof anim?.targets === "function" && anim.targets().includes(item)
+      );
+    });
+    const scrollY = Math.max(
+      returnScrollRef.current ?? 0,
+      entry ? entry.start + 1 : 0,
+    );
     const restore = () => {
       if (Math.abs(window.scrollY - scrollY) > 1) window.scrollTo(0, scrollY);
       ScrollTrigger.update();
