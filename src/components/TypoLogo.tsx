@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils/cn";
 
-const variants = cva("", {
+export const variants = cva("", {
   variants: {},
   defaultVariants: {},
 });

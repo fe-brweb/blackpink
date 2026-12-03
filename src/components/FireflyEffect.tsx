@@ -3,7 +3,7 @@
 import { cn } from "@/lib/utils/cn";
 import React, { useEffect, useRef } from "react";
 
-interface FireflyEffectProps extends React.HTMLAttributes<HTMLElement> {}
+type FireflyEffectProps = React.HTMLAttributes<HTMLElement>;
 
 // 반딧불 객체
 class Firefly {
@@ -13,7 +13,7 @@ class Firefly {
   angle: number;
   velocity: number;
 
-  constructor(width: number, height: number, color?: string) {
+  constructor(width: number, height: number) {
     this.x = Math.random() * width;
     this.y = Math.random() * height;
     this.scale = Math.random() * 2;
@@ -48,7 +48,7 @@ class Firefly {
   }
 }
 
-const FireflyEffect: React.FC<FireflyEffectProps> = ({ color, className }) => {
+const FireflyEffect: React.FC<FireflyEffectProps> = ({ className }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const firefliesRef = useRef<Firefly[]>([]);
   const frameId = useRef<number | null>(null);
@@ -70,7 +70,7 @@ const FireflyEffect: React.FC<FireflyEffectProps> = ({ color, className }) => {
     const draw = () => {
       if (firefliesRef.current.length < 100) {
         for (let j = 0; j < 10; j++) {
-          firefliesRef.current.push(new Firefly(w, h, color));
+          firefliesRef.current.push(new Firefly(w, h));
         }
       }
       ctx.clearRect(0, 0, w, h);

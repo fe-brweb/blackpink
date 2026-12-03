@@ -68,7 +68,7 @@ const CursorModel = () => {
   }, []);
 
   // 마우스 클릭(눌렀을 때) 이벤트
-  const handleMouseDown = (event: MouseEvent) => {
+  const handleMouseDown = () => {
     targetRotation.current = THREE.MathUtils.degToRad(-45); // -45도 회전
   };
 

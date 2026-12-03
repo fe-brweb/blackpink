@@ -74,7 +74,7 @@ const awards = [
   },
 ];
 
-function page() {
+function Page() {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const section01Ref = useRef<HTMLDivElement | null>(null);
@@ -303,8 +303,8 @@ function page() {
             </div>
             <div className="mt-[600px] w-1/2 text-[20px]">
               <div ref={text02Ref}>
-                BLACKPINK라는 그룹명은 가장 예쁜 색으로 표현되는 "핑크"를
-                "블랙"으로 부정하는 의미를 덧붙여 ‘예쁘게만 보지 마라’, ‘보이는
+                BLACKPINK라는 그룹명은 가장 예쁜 색으로 표현되는 &quot;핑크&quot;를
+                &quot;블랙&quot;으로 부정하는 의미를 덧붙여 ‘예쁘게만 보지 마라’, ‘보이는
                 게 다가 아니다’라는 반전 의미를 담고 있다고 한다. 발표하는
                 노래들 역시 팀명의 의미와 부합하는 곡들이 많다.
               </div>
@@ -369,4 +369,4 @@ function page() {
   );
 }
 
-export default page;
+export default Page;
