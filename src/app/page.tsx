@@ -74,6 +74,16 @@ const awards = [
   },
 ];
 
+/**
+ * 앨범 스택 섹션(section 05) 스크롤 구간 (단위: 스크롤 px)
+ * - ALBUM_LEAD: 섹션이 고정된 뒤 첫 앨범이 나오기까지
+ * - ALBUM_STEP: 앨범 하나가 나오는 간격
+ * - ALBUM_HOLD: 마지막 앨범이 나온 뒤 다음 섹션으로 넘어가기 전까지 머무는 구간
+ */
+const ALBUM_LEAD = 500;
+const ALBUM_STEP = 500;
+const ALBUM_HOLD = 1200;
+
 function Page() {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
@@ -102,7 +112,6 @@ function Page() {
       trigger: section01Ref.current,
       start: "top top",
       endTrigger: section02Ref.current,
-      markers: true,
     });
 
     // section 02
@@ -217,11 +226,10 @@ function Page() {
           duration: 0.5,
           scrollTrigger: {
             trigger: section05Ref.current,
-            start: `top+=${i * 500} top`,
+            start: `top+=${ALBUM_LEAD + i * ALBUM_STEP} top`,
             end: "max",
             endTrigger: section06Ref.current,
             toggleActions: "play none play reverse",
-            markers: true,
           },
         },
       );
@@ -231,7 +239,8 @@ function Page() {
       trigger: section05Ref.current,
       pin: true,
       start: "top top",
-      end: "+=4500",
+      // 마지막 앨범이 나온 지점 + ALBUM_HOLD 만큼 더 고정했다가 다음 섹션으로
+      end: `+=${ALBUM_LEAD + (albums.length - 1) * ALBUM_STEP + ALBUM_HOLD}`,
     });
 
     // progress bar

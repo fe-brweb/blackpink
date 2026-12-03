@@ -1,6 +1,6 @@
 "use client";
 
-import AlbumCube, { CUBE_TILT } from "@/components/AlbumCube";
+import AlbumCube, { CUBE_TILT, DEPTH_RATIO } from "@/components/AlbumCube";
 import type { Album } from "@/data/albums";
 import { gsap } from "@/lib/utils/gsap";
 import { useGSAP } from "@gsap/react";
@@ -13,7 +13,7 @@ import { createPortal } from "react-dom";
  * 두 곳에서 반드시 같은 값을 써야 이어지는 것처럼 보인다.
  */
 export const STAGE_SIZE = "min(60vh, 40vw)";
-export const STAGE_DEPTH = `calc(${STAGE_SIZE} * 0.2)`;
+export const STAGE_DEPTH = `calc(${STAGE_SIZE} * ${DEPTH_RATIO})`;
 
 /**
  * 스크롤바를 제외한 화면 크기 (fixed inset-0 레이어의 크기와 같다).
@@ -24,123 +24,178 @@ export const getViewport = () => ({
   height: document.documentElement.clientHeight,
 });
 
+/**
+ * 앨범 스택·전환 레이어·상세 페이지가 모두 같은 원근 거리를 써야
+ * 복제본 ↔ 원본이 바뀌는 순간 큐브 모양이 똑같아 티가 나지 않는다.
+ */
+export const PERSPECTIVE = 1000;
+
+export type RectLike = {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+};
+
+/** 화면 좌표(px) 기준 원근 기준점 */
+export type Point = { x: number; y: number };
+
 type AlbumFlightProps = {
   album: Album;
   /**
-   * open: 더미 → 중앙(뒷면). close: 중앙(뒷면) → 더미 (open의 역재생)
+   * open: 스택 위로 뽑혀 나온 자리 → 화면 중앙(뒷면)
+   * close: 상세 페이지에서 앨범이 있던 자리(앞면) → 스택 위 (꽂히기 직전 자리)
    */
   mode: "open" | "close";
   /**
-   * 더미 안에서 이 앨범의 화면상 위치.
+   * 스택 쪽 끝점: 슬롯 바로 위(뽑혀 나온 / 꽂히기 직전) 앨범의 화면상 위치.
    * close에서는 메인 페이지 스크롤 복원이 끝난 뒤에야 알 수 있으므로,
-   * 그 전까지는 null로 두고 중앙·뒷면·검은 배경 상태로 대기한다.
+   * 그 전까지는 null로 두고 startRect 위치·검은 배경 상태로 대기한다.
    */
-  from: DOMRect | null;
+  slotRect: DOMRect | null;
+  /**
+   * 스택(perspective 컨테이너)의 원근 기준점 (화면 좌표).
+   * 스택 쪽 끝점에서는 레이어의 원근 기준점을 여기에 맞춰야 원본과 똑같이 보인다.
+   */
+  stageOrigin: Point | null;
+  /** close 전용: 상세 페이지에서 앨범이 마지막으로 있던 화면상 위치 */
+  startRect?: RectLike | null;
   onComplete: () => void;
 };
 
 /**
- * 앨범을 복제해 화면 위 레이어에서 날린다.
- * open: 1) 더미에서 옆으로 살짝 빠져나옴 → 2) 화면 중앙으로 이동하며 정면을 봄
- *       → 3) 뒤집혀 뒷면이 보임 (배경은 검정으로 암전) → onComplete
- * close: 위 과정을 그대로 거꾸로 재생 → onComplete
+ * 앨범 복제본을 화면 위 레이어에서 날린다. 스택 안에서의 움직임(뽑기/꽂기)은
+ * 이웃 앨범과 겹쳐야 하므로 원본이 맡고, 복제본은 스택 밖 구간만 담당한다.
+ * open: 뽑혀 나온 자리 → 화면 중앙으로 이동하며 정면 → 뒤집혀 뒷면 (배경 암전) → onComplete
+ * close: 상세 페이지 자리 → 슬롯 바로 위로 이동하며 스택 기울기로 (배경 밝아짐) → onComplete
  */
-function AlbumFlight({ album, mode, from, onComplete }: AlbumFlightProps) {
+function AlbumFlight({
+  album,
+  mode,
+  slotRect,
+  stageOrigin,
+  startRect,
+  onComplete,
+}: AlbumFlightProps) {
   const overlayRef = useRef<HTMLDivElement | null>(null);
   const cubeRef = useRef<HTMLDivElement | null>(null);
   const tiltRef = useRef<HTMLDivElement | null>(null);
 
   useGSAP(
     () => {
-      if (!from) {
-        // close 대기 상태 = open의 마지막 프레임 (상세 페이지의 BACK 직후 화면과 동일)
-        gsap.set(cubeRef.current, { x: 0, y: 0, scale: 1, rotationY: 180 });
-        gsap.set(tiltRef.current, { rotationX: 0, rotationY: 0 });
+      if (mode === "open") {
+        if (slotRect && stageOrigin) playOpen(slotRect, stageOrigin);
         return;
       }
-
-      const tl = buildTimeline(from);
-      if (mode === "open") {
-        tl.eventCallback("onComplete", onComplete).play();
-      } else {
-        tl.progress(1).eventCallback("onReverseComplete", onComplete).reverse();
-      }
+      // close: 첫 프레임 = 상세 페이지의 마지막 프레임
+      gsap.set(cubeRef.current, { z: 0, rotationY: 0, ...placeAt(startRect) });
+      gsap.set(tiltRef.current, { rotationX: 0, rotationY: 0 });
+      if (slotRect && stageOrigin) playClose(slotRect, stageOrigin);
     },
-    { dependencies: [from] },
+    { dependencies: [slotRect, stageOrigin] },
   );
 
-  const buildTimeline = (from: DOMRect) => {
+  /** 화면상 사각형 위치에 큐브를 맞추는 transform 값 (큐브는 화면 중앙 기준 배치) */
+  const placeAt = (rect?: RectLike | null) => {
     const { width: vw, height: vh } = getViewport();
     // 실제 렌더된 크기를 잰다 (transform 영향 없는 레이아웃 크기)
-    const size = cubeRef.current?.offsetWidth || from.width;
+    const size = cubeRef.current?.offsetWidth || 1;
+    if (!rect) return { x: 0, y: 0, scale: 1 };
+    return {
+      x: rect.left + rect.width / 2 - vw / 2,
+      y: rect.top + rect.height / 2 - vh / 2,
+      scale: rect.width / size,
+    };
+  };
 
-    // 클릭한 위치/크기에서 시작
-    const startX = from.left + from.width / 2 - vw / 2;
-    const startY = from.top + from.height / 2 - vh / 2;
-    const startScale = from.width / size;
+  const toOrigin = (p: Point) => `${p.x}px ${p.y}px`;
+  const viewportCenter = (): Point => {
+    const { width, height } = getViewport();
+    return { x: width / 2, y: height / 2 };
+  };
 
-    // 더미의 대각선(좌상→우하)에 수직인 방향(우상단)으로 뽑아낸다. 화면 밖이면 반대로.
-    const dir = from.right + from.width * 0.7 > vw ? -1 : 1;
+  const playOpen = (from: DOMRect, origin: Point) => {
+    const move = 0.9;
 
-    gsap.set(overlayRef.current, { backgroundColor: "rgba(0,0,0,0)" });
-    gsap.set(cubeRef.current, {
-      x: startX,
-      y: startY,
-      z: 0,
-      scale: startScale,
-      rotationY: 0,
-    });
+    gsap.set(overlayRef.current, { perspectiveOrigin: toOrigin(origin) });
+    gsap.set(cubeRef.current, { ...placeAt(from), z: 0, rotationY: 0 });
     gsap.set(tiltRef.current, CUBE_TILT);
 
-    return (
-      gsap
-        .timeline({ paused: true })
-        .to(
-          overlayRef.current,
-          {
-            backgroundColor: "rgba(0,0,0,1)",
-            duration: 2.2,
-            ease: "power1.inOut",
-          },
-          0,
-        )
-        // 1) 옆으로 빠져나오기
-        .to(
-          cubeRef.current,
-          {
-            x: startX + from.width * 0.6 * dir,
-            y: startY - from.width * 0.35,
-            z: 120,
-            rotationY: 18 * dir,
-            duration: 0.45,
-            ease: "power2.out",
-          },
-          0,
-        )
-        // 2) 화면 중앙으로 이동, 기울기를 풀며 정면
-        .to(cubeRef.current, {
-          x: 0,
-          y: 0,
-          z: 0,
-          scale: 1,
-          rotationY: 0,
-          duration: 0.9,
+    gsap
+      .timeline({ onComplete })
+      .to(
+        overlayRef.current,
+        {
+          backgroundColor: "rgba(0,0,0,1)",
+          duration: 1.8,
+          ease: "power1.inOut",
+        },
+        0,
+      )
+      // 1) 화면 중앙으로 이동하며 기울기를 풀고 정면
+      .to(
+        overlayRef.current,
+        {
+          perspectiveOrigin: toOrigin(viewportCenter()),
+          duration: move,
           ease: "power3.inOut",
-        })
-        .to(
-          tiltRef.current,
-          { rotationX: 0, rotationY: 0, duration: 0.9, ease: "power3.inOut" },
-          "<",
-        )
-        // 3) 뒤집어서 뒷면 보여주기
-        .to(cubeRef.current, {
-          rotationY: 180,
-          duration: 1,
-          ease: "power3.inOut",
-        })
-        // 뒷면을 잠깐 보여준 뒤 페이지 전환
-        .to({}, { duration: 0.25 })
-    );
+        },
+        0,
+      )
+      .to(
+        cubeRef.current,
+        { x: 0, y: 0, scale: 1, duration: move, ease: "power3.inOut" },
+        0,
+      )
+      .to(
+        tiltRef.current,
+        { rotationX: 0, rotationY: 0, duration: move, ease: "power3.inOut" },
+        0,
+      )
+      // 2) 뒤집어서 뒷면 보여주기
+      .to(cubeRef.current, {
+        rotationY: 180,
+        duration: 1,
+        ease: "power3.inOut",
+      })
+      // 뒷면을 잠깐 보여준 뒤 페이지 전환
+      .to({}, { duration: 0.25 });
+  };
+
+  const playClose = (to: DOMRect, origin: Point) => {
+    const end = placeAt(to);
+    const duration = 1.1;
+
+    gsap.set(overlayRef.current, {
+      perspectiveOrigin: toOrigin(viewportCenter()),
+    });
+
+    gsap
+      .timeline({ onComplete })
+      // 검은 배경이 걷히며 메인 페이지가 드러남
+      .to(
+        overlayRef.current,
+        {
+          backgroundColor: "rgba(0,0,0,0)",
+          duration: duration * 0.9,
+          ease: "power2.inOut",
+        },
+        0,
+      )
+      .to(
+        overlayRef.current,
+        { perspectiveOrigin: toOrigin(origin), duration, ease: "power2.inOut" },
+        0,
+      )
+      // x와 y의 가속을 다르게 줘서 직선이 아닌 완만한 곡선으로 날아가게
+      .to(cubeRef.current, { x: end.x, duration, ease: "power2.inOut" }, 0)
+      .to(
+        cubeRef.current,
+        { y: end.y, scale: end.scale, duration, ease: "power3.inOut" },
+        0,
+      )
+      // 스택 안의 원래 기울기로
+      .to(tiltRef.current, { ...CUBE_TILT, duration, ease: "power2.inOut" }, 0);
   };
 
   return createPortal(
@@ -150,7 +205,7 @@ function AlbumFlight({ album, mode, from, onComplete }: AlbumFlightProps) {
       style={{
         // close는 첫 프레임부터 검은 화면이어야 상세 페이지에서 끊김 없이 이어진다
         backgroundColor: mode === "close" ? "rgba(0,0,0,1)" : "rgba(0,0,0,0)",
-        perspective: "1200px",
+        perspective: `${PERSPECTIVE}px`,
       }}
       aria-hidden
     >

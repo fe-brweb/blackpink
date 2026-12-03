@@ -17,12 +17,27 @@ type AlbumCubeProps = {
   tiltRef?: Ref<HTMLDivElement>;
 };
 
+/**
+ * 앨범 두께 = 앨범 한 변 × DEPTH_RATIO.
+ * 스택·전환 레이어·상세 페이지가 모두 이 비율을 써야 복제본 ↔ 원본이 바뀔 때 티가 나지 않는다.
+ */
+export const DEPTH_RATIO = (0.2 * 2) / 3; // 처음 두께(0.2)에서 1/3 줄임
+
+/**
+ * 바닥 그림자 (길이·흐림은 앨범 크기 대비)
+ * - length: 바닥에 비치는 길이. 내려다보는 각도가 얕아 화면에서는 많이 눌려 보인다
+ * - skew: 광원 방향에 따라 옆으로 기우는 정도(°). 0이면 정면으로 곧게
+ * - opacity: 앨범 바로 아래 가장 짙은 부분의 농도
+ */
+const SHADOW = { length: 0.55, skew: 28, opacity: 0.3, blur: 0.012 };
+
 /** 기본 기울기: 좌상단에서 내려다보는 각도 */
 export const CUBE_TILT = { rotationX: -11, rotationY: 11 };
 
 function AlbumCube({ album, depth, lightOffset, tiltRef }: AlbumCubeProps) {
   const half = `calc(${depth} / 2)`;
-  const d = (ratio: number) => `calc(${depth} * ${ratio})`;
+  // 그림자·음영은 두께가 아닌 앨범 크기에 비례 (두께를 바꿔도 그림자 모양 유지)
+  const d = (ratio: number) => `calc(${depth} / ${DEPTH_RATIO} * ${ratio})`;
 
   const sides: { className: string; style: CSSProperties }[] = [
     // top: 광원(위)을 받아 가장 밝게
@@ -72,24 +87,35 @@ function AlbumCube({ album, depth, lightOffset, tiltRef }: AlbumCubeProps) {
         transformStyle: "preserve-3d",
       }}
     >
-      {/* 그림자: 큐브 뒤에 깔리며, 뒤집혔을 때는 보이지 않도록 backface 숨김 */}
+      {/*
+        바닥 그림자: 앨범 아래 바닥 면에 앨범 모양 그대로 비치는 그림자.
+        앞면 아래 모서리에서 바닥(rotateX 90°)으로 눕혀 앞쪽으로 뻗고,
+        좌상단 광원 방향에 맞춰 오른쪽으로 비스듬히(skewX) 기울인다.
+        내려다보는 각도에서만 보이도록 backface는 숨긴다.
+      */}
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-0 block"
+        className="pointer-events-none absolute top-full left-0 block w-full"
         style={{
-          transform: `translateZ(calc(${half} * -1 - 2px)) translate(${d(0.3)}, ${d(0.45)})`,
-          background: "rgba(0, 0, 0, 0.45)",
-          filter: `blur(${d(0.35)})`,
+          height: d(SHADOW.length),
+          transformOrigin: "top center",
+          transform: `translateZ(${half}) rotateX(90deg) skewX(${SHADOW.skew}deg)`,
+          background: `linear-gradient(to bottom, rgba(0,0,0,${SHADOW.opacity}) 0%, rgba(0,0,0,${SHADOW.opacity * 0.35}) 40%, rgba(0,0,0,0) 100%)`,
+          filter: `blur(${d(SHADOW.blur)})`,
           backfaceVisibility: "hidden",
         }}
       />
+      {/* 접지 그림자: 바닥에 닿는 부분을 짙게 해서 앨범이 바닥에 서 있는 느낌 */}
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-0 block"
+        className="pointer-events-none absolute top-full left-0 block w-full"
         style={{
-          transform: `translateZ(calc(${half} * -1 - 1px)) translate(${d(0.075)}, ${d(0.125)})`,
-          background: "rgba(0, 0, 0, 0.35)",
-          filter: `blur(${d(0.1)})`,
+          height: d(0.08),
+          transformOrigin: "top center",
+          transform: `translateZ(${half}) rotateX(90deg)`,
+          background:
+            "linear-gradient(to bottom, rgba(0,0,0,0.45), rgba(0,0,0,0))",
+          filter: `blur(${d(0.006)})`,
           backfaceVisibility: "hidden",
         }}
       />
@@ -160,7 +186,7 @@ function AlbumCube({ album, depth, lightOffset, tiltRef }: AlbumCubeProps) {
           aria-hidden
           className="pointer-events-none absolute inset-0 block"
           style={{
-            boxShadow: `inset 0 0 0 1px rgba(255,255,255,0.18), inset 1px 1px 0 rgba(255,255,255,0.35), inset 0 ${d(-0.2)} ${d(0.3)} rgba(0,0,0,0.25)`,
+            boxShadow: `inset 0 0 0 1px rgba(255,255,255,0.18), inset 1px 1px 0 rgba(255,255,255,0.35), inset 0 ${d(-0.04)} ${d(0.06)} rgba(0,0,0,0.25)`,
           }}
         />
       </span>

@@ -1,7 +1,12 @@
 "use client";
 
 import AlbumCube from "@/components/AlbumCube";
-import { getViewport, STAGE_DEPTH, STAGE_SIZE } from "@/components/AlbumFlight";
+import {
+  getViewport,
+  PERSPECTIVE,
+  STAGE_DEPTH,
+  STAGE_SIZE,
+} from "@/components/AlbumFlight";
 import type { Album } from "@/data/albums";
 import { requestAlbumReturn, wasOpenedFromStack } from "@/lib/albumTransition";
 import { gsap } from "@/lib/utils/gsap";
@@ -91,8 +96,8 @@ function AlbumDetail({ album }: { album: Album }) {
 
   const leavingRef = useRef(false);
 
-  // 들어올 때의 역순: 정보가 빠지고 → 앨범이 중앙으로 가며 뒤집혀 뒷면이 됨
-  // → 메인 페이지의 AlbumFlight(close)가 정확히 이 화면에서 이어받는다.
+  // BACK: 정보가 빠지고 앨범은 앞면 그대로 정면을 향해 자리를 잡는다.
+  // → 메인 페이지의 AlbumFlight(close)가 정확히 이 위치에서 이어받아 더미로 날아간다.
   const goBack = contextSafe(() => {
     const cube = cubeRef.current;
     const scene = sceneRef.current;
@@ -101,29 +106,21 @@ function AlbumDetail({ album }: { album: Album }) {
 
     gsap.killTweensOf([cube, scene, tiltRef.current, "[data-reveal]"]);
 
-    // 메인에서 열고 들어온 경우에만 되돌아가는 애니메이션을 이어서 재생한다.
-    // (주소로 바로 들어온 경우엔 돌아갈 스크롤 위치를 모르므로 그냥 메인으로)
-    const fromStack = wasOpenedFromStack();
-    if (fromStack) requestAlbumReturn(album.slug);
-
-    // 현재 위치(애니메이션 중이어도)에서 화면 중앙까지의 이동량
-    const vp = getViewport();
-    const rect = cube.getBoundingClientRect();
-    const x = Number(gsap.getProperty(cube, "x")) || 0;
-    const y = Number(gsap.getProperty(cube, "y")) || 0;
-    const dx = vp.width / 2 - (rect.left + rect.width / 2) + x;
-    const dy = vp.height / 2 - (rect.top + rect.height / 2) + y;
-
-    // 진행 방향 그대로 돌아서 뒷면(180° + 360°n)에서 멈추도록
+    // 들어오는 애니메이션 도중에 눌렀다면 회전을 마저 앞면(360°n)까지만 돌린다
     const rotY = Number(gsap.getProperty(cube, "rotationY")) || 0;
-    const toBack = rotY + ((((180 - rotY) % 360) + 360) % 360 || 360);
+    const toFront = Math.ceil(rotY / 360) * 360;
 
     gsap
       .timeline({
         onComplete: () => {
-          // history를 되돌려야 메인의 상태가 살아난다
-          if (fromStack) router.back();
-          else router.push("/");
+          // 메인에서 열고 들어온 경우에만 복귀 애니메이션을 이어서 재생한다.
+          // (주소로 바로 들어온 경우엔 돌아갈 스크롤 위치를 모르므로 그냥 메인으로)
+          if (wasOpenedFromStack()) {
+            requestAlbumReturn(album.slug, cube.getBoundingClientRect());
+            router.back(); // history를 되돌려야 메인의 스크롤/상태가 살아난다
+          } else {
+            router.push("/");
+          }
         },
       })
       .to("[data-reveal]", {
@@ -134,31 +131,25 @@ function AlbumDetail({ album }: { album: Album }) {
         ease: "power2.in",
       })
       .to(
-        tiltRef.current,
-        { rotationX: 0, rotationY: 0, duration: 0.6, ease: "power2.inOut" },
-        "<0.1",
+        cube,
+        { x: 0, y: 0, rotationY: toFront, duration: 0.5, ease: "power2.out" },
+        0,
       )
       .to(
-        cube,
-        {
-          x: dx,
-          y: dy,
-          rotationY: toBack,
-          duration: 1.1,
-          ease: "power3.inOut",
-        },
-        "<",
+        tiltRef.current,
+        { rotationX: 0, rotationY: 0, duration: 0.5, ease: "power2.inOut" },
+        0,
       )
+      // 메인의 전환 레이어와 같은 원근(화면 중앙 기준)으로 맞춰서 넘겨준다
       .to(
         scene,
         {
           perspectiveOrigin: originAtViewportCenter(scene),
-          duration: 1.1,
-          ease: "power3.inOut",
+          duration: 0.5,
+          ease: "power2.inOut",
         },
-        "<",
-      )
-      .to({}, { duration: 0.15 });
+        0,
+      );
   });
 
   return (
@@ -181,7 +172,7 @@ function AlbumDetail({ album }: { album: Album }) {
           <div
             ref={sceneRef}
             className="flex justify-center"
-            style={{ perspective: "1200px" }}
+            style={{ perspective: `${PERSPECTIVE}px` }}
           >
             <div
               ref={cubeRef}

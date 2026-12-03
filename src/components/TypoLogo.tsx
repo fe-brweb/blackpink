@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { takeIntroSkip } from "@/lib/albumTransition";
+import React, { useEffect, useLayoutEffect, useState } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils/cn";
 
@@ -17,11 +18,22 @@ interface TypoLogoProps
 
 const TypoLogo: React.FC<TypoLogoProps> = ({ fill = "black" }) => {
   const [mounted, setMounted] = useState(false);
+  const [skipIntro, setSkipIntro] = useState(false);
+
+  // 앨범 상세에서 BACK으로 돌아온 경우: 첫 페인트 전에 인트로를 끝난 상태로 만든다.
+  // (화면을 덮는 커튼이 다시 내려오면 앨범 복귀 애니메이션이 가려짐)
+  useLayoutEffect(() => {
+    if (takeIntroSkip()) {
+      setSkipIntro(true);
+      setMounted(true);
+    }
+  }, []);
 
   useEffect(() => {
-    setInterval(() => {
+    const timer = setTimeout(() => {
       setMounted(true);
     }, 1000);
+    return () => clearTimeout(timer);
   }, []);
 
   return (
@@ -30,6 +42,7 @@ const TypoLogo: React.FC<TypoLogoProps> = ({ fill = "black" }) => {
         className={cn(
           "bg-primary fixed top-0 left-0 z-20 size-full overflow-hidden transition-transform delay-500 duration-1000 will-change-transform",
           mounted && "-translate-y-full",
+          skipIntro && "hidden",
         )}
       >
         <div
@@ -178,6 +191,7 @@ const TypoLogo: React.FC<TypoLogoProps> = ({ fill = "black" }) => {
             className={cn(
               "translate-y-0 transition-transform delay-500 duration-1000 will-change-transform",
               mounted && "-translate-y-full",
+              skipIntro && "transition-none",
             )}
           >
             <g>
