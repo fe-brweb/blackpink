@@ -9,6 +9,11 @@
   --color-bongbong: #dddddd;
 }
 
+/* 메인 ↔ 상세 페이지 전환 시 스크롤바 유무로 화면 폭(중앙 위치)이 바뀌지 않도록 항상 표시 */
+html {
+  overflow-y: scroll;
+}
+
 body {
   font-family: var(--font-pretendard), sans-serif;
 }

@@ -1,9 +1,10 @@
 "use client";
 
+import AlbumStack from "@/components/AlbumStack";
 import FireflyEffect from "@/components/FireflyEffect";
 import LightStick from "@/components/LightStick";
 import TypoLogo from "@/components/TypoLogo";
-import { cn } from "@/lib/utils/cn";
+import { albums } from "@/data/albums";
 import { gsap, ScrollTrigger } from "@/lib/utils/gsap";
 import { useGSAP } from "@gsap/react";
 import Image from "next/image";
@@ -25,39 +26,6 @@ const members = [
   {
     name: "Lisa",
     image: "lisa02.webp",
-  },
-];
-
-const albums = [
-  {
-    image: "blackpink-album-thealbum.jpg",
-  },
-  {
-    image: "blackpink-album-squareup.jpg",
-  },
-  {
-    image: "blackpink-album-squaretwo_2.jpg",
-  },
-  {
-    image: "blackpink-album-squareone.jpg",
-  },
-  {
-    image: "blackpink-album-pinkvenom.jpg",
-  },
-  {
-    image: "blackpink-album-icecream.jpg",
-  },
-  {
-    image: "blackpink-album-killthislove.jpg",
-  },
-  {
-    image: "blackpink-album-howyoulikethat.jpg",
-  },
-  {
-    image: "blackpink-album-bornpink.jpg",
-  },
-  {
-    image: "blackpink-album-asifitsyourlast.jpg",
   },
 ];
 
@@ -107,9 +75,6 @@ const awards = [
 ];
 
 function page() {
-  const size = "20vw";
-  const count = albums.length - 1;
-
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const section01Ref = useRef<HTMLDivElement | null>(null);
@@ -283,14 +248,6 @@ function page() {
     });
   }, []);
 
-  const zoom = (el: HTMLDivElement) => {
-    gsap.to(el, {
-      scale: 10,
-      zIndex: 10,
-      rotateY: -360,
-    });
-  };
-
   return (
     <div className="relative overflow-hidden bg-black" ref={containerRef}>
       <div className="fixed top-0 left-0 z-[100] h-[4px] w-full">
@@ -399,89 +356,11 @@ function page() {
           </div>
         </div>
       </section>
-      <section className="relative h-lvh bg-white p-[10vw]" ref={section05Ref}>
-        <div
-          className="relative"
-          style={{
-            perspective: "1000px",
-          }}
-        >
-          {albums.map((album, index) => {
-            return (
-              <div
-                key={index}
-                className={cn("absolute transition-all will-change-transform")}
-                style={{
-                  top: `calc((100vh - ${size} - 2 * 10vw) / ${count} * ${index})`,
-                  left: `calc((100vw - ${size} - 2 * 10vw) / ${count} * ${index})`,
-                  width: size,
-                  height: size,
-                  transformStyle: "preserve-3d",
-                }}
-                ref={(el) => {
-                  el && (itemRefs.current[index] = el);
-                }}
-                onPointerDown={() => {
-                  zoom(itemRefs.current[index]);
-                }}
-              >
-                <div
-                  className="absolute size-full"
-                  style={{
-                    transform: "rotate3d(-1,1,0,16deg)",
-                    transformStyle: "preserve-3d",
-                  }}
-                >
-                  <span
-                    className="absolute top-0 block h-[4vw] w-full bg-gray-600"
-                    style={{
-                      transform: `rotateX(90deg) translateZ(2vw)`,
-                    }}
-                  ></span>
-                  <span
-                    className="absolute bottom-0 block h-[4vw] w-full bg-gray-600"
-                    style={{
-                      transform: `rotateX(-90deg) translateZ(2vw)`,
-                    }}
-                  ></span>
-                  <span
-                    className="absolute left-0 block h-full w-[4vw] bg-gray-900"
-                    style={{
-                      transform: `rotateY(-90deg) translateZ(2vw)`,
-                    }}
-                  ></span>
-                  <span
-                    className="absolute right-0 block h-full w-[4vw] bg-gray-900"
-                    style={{
-                      transform: `rotateY(90deg) translateZ(2vw)`,
-                    }}
-                  ></span>
-                  <span
-                    className="absolute block size-full bg-black"
-                    style={{
-                      transform: `rotateY(180deg) translateZ(2vw)`,
-                    }}
-                  ></span>
-                  <span
-                    className="absolute block size-full bg-black"
-                    style={{
-                      transform: `rotateY(0deg) translateZ(2vw)`,
-                    }}
-                  >
-                    <Image
-                      src={`/assets/images/album/${album.image}`}
-                      fill
-                      className="object-cover"
-                      alt=""
-                      style={{ transform: `rotateY(0deg) translateZ(2vw)` }}
-                    />
-                  </span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      <AlbumStack
+        albums={albums}
+        sectionRef={section05Ref}
+        itemRefs={itemRefs}
+      />
       <section
         className="relative h-lvh bg-gray-200"
         ref={section06Ref}
